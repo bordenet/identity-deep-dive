@@ -22,7 +22,7 @@ func NewScanner(issuer string, doc *models.OIDCDiscoveryDocument) *Scanner {
 
 // Run runs all the attack modules.
 func (s *Scanner) Run(ctx context.Context) []string {
-	var results []string
+	results := make([]string, 0, 3)
 
 	// Run CSRF check.
 	csrfResult := s.checkCSRF(ctx)
