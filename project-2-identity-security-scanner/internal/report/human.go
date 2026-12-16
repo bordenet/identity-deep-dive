@@ -58,9 +58,9 @@ func (h *HumanReportGenerator) formatHeader(result *models.ScanResult) string {
 	out.WriteString(h.colorize("  Identity Security Scanner v"+result.ScannerVersion+"\n", color.FgCyan, color.Bold))
 	out.WriteString(h.colorize("═══════════════════════════════════════════════════════════════\n\n", color.FgCyan))
 
-	out.WriteString(fmt.Sprintf("Scan Time:  %s\n", result.ScanTime.Format("2006-01-02 15:04:05 MST")))
-	out.WriteString(fmt.Sprintf("Duration:   %s\n", result.Duration.String()))
-	out.WriteString(fmt.Sprintf("Files:      %d scanned\n", len(result.FilesScanned)))
+	fmt.Fprintf(&out, "Scan Time:  %s\n", result.ScanTime.Format("2006-01-02 15:04:05 MST"))
+	fmt.Fprintf(&out, "Duration:   %s\n", result.Duration.String())
+	fmt.Fprintf(&out, "Files:      %d scanned\n", len(result.FilesScanned))
 
 	return out.String()
 }
@@ -112,7 +112,7 @@ func (h *HumanReportGenerator) formatFinding(finding *models.Finding, _ int) str
 
 	// Finding header with severity badge.
 	severityBadge := h.formatSeverityBadge(finding.Severity)
-	out.WriteString(fmt.Sprintf("%s %s\n", severityBadge, h.colorize(finding.Title, color.Bold)))
+	fmt.Fprintf(&out, "%s %s\n", severityBadge, h.colorize(finding.Title, color.Bold))
 
 	// Location.
 	location := fmt.Sprintf("%s:%d", finding.File, finding.Line)

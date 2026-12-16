@@ -196,7 +196,7 @@ func (s *Scanner) isRuleDisabled(ruleID string) bool {
 }
 
 func (s *Scanner) applyConfiguration(findings []models.Finding) []models.Finding {
-	result := []models.Finding{}
+	result := make([]models.Finding, 0, len(findings))
 
 	for i := range findings {
 		// Apply severity override if configured.
