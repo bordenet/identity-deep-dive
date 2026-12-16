@@ -367,6 +367,7 @@ func (h *TokenHandler) writeTokenResponse(w http.ResponseWriter, tokenResp *mode
 	w.Header().Set("Pragma", "no-cache")
 	w.WriteHeader(http.StatusOK)
 
+	// #nosec G117 -- the OAuth token endpoint returns these credentials to the authenticated client.
 	if err := json.NewEncoder(w).Encode(tokenResp); err != nil {
 		log.Error().Err(err).Msg("Failed to encode JSON response")
 	}

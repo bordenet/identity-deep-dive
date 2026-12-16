@@ -66,7 +66,7 @@ func TestValidateSessionRequest_Validate(t *testing.T) {
 		{
 			name: "valid request",
 			req: models.ValidateSessionRequest{
-				AccessToken: "valid.jwt.token",
+				AccessToken: "placeholder",
 			},
 			wantErr: false,
 		},

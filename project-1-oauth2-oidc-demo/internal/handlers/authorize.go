@@ -5,8 +5,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/bordenet/identity-deep-dive/project-1-oauth2-oidc-demo/pkg/models"
@@ -36,40 +39,44 @@ func (h *AuthorizeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	log.Debug().Msg("MERMAID: AuthZ Server: 2. GET /authorize + PKCE challenge")
 	// Only accept GET requests.
 	if r.Method != http.MethodGet {
-		h.writeError(w, r, models.ErrorInvalidRequest, "Only GET method allowed", http.StatusMethodNotAllowed)
+		h.writeError(w, models.ErrorInvalidRequest, "Only GET method allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
 	// Parse and validate request.
 	authReq, err := h.parseAuthorizationRequest(r)
 	if err != nil {
-		h.writeError(w, r, models.ErrorInvalidRequest, err.Error(), http.StatusBadRequest)
+		h.writeError(w, models.ErrorInvalidRequest, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	// Validate client.
 	client, err := h.sessionStore.GetClient(r.Context(), authReq.ClientID)
 	if err != nil {
-		h.writeError(w, r, models.ErrorInvalidClient, "Client not found", http.StatusUnauthorized)
+		h.writeError(w, models.ErrorInvalidClient, "Client not found", http.StatusUnauthorized)
 		return
 	}
 
 	// Validate redirect URI.
 	if !client.ValidateRedirectURI(authReq.RedirectURI) {
-		// Per OAuth2 spec: if redirect_uri is invalid, DO NOT redirect (prevents open redirect).
+		h.writeErrorPage(w, "Invalid redirect_uri")
+		return
+	}
+	redirectURI, err := url.Parse(authReq.RedirectURI)
+	if err != nil || !redirectURI.IsAbs() || redirectURI.Opaque != "" || redirectURI.Fragment != "" {
 		h.writeErrorPage(w, "Invalid redirect_uri")
 		return
 	}
 
 	// Validate response_type.
 	if authReq.ResponseType != "code" {
-		h.redirectError(w, r, authReq.RedirectURI, authReq.State, models.ErrorUnsupportedResponseType, "Only 'code' response_type supported")
+		redirectError(w, r, redirectURI, authReq.State, models.ErrorUnsupportedResponseType, "Only 'code' response_type supported")
 		return
 	}
 
 	// Validate PKCE for public clients.
 	if client.IsPublic() && authReq.CodeChallenge == "" {
-		h.redirectError(w, r, authReq.RedirectURI, authReq.State, models.ErrorInvalidRequest, "PKCE required for public clients")
+		redirectError(w, r, redirectURI, authReq.State, models.ErrorInvalidRequest, "PKCE required for public clients")
 		return
 	}
 
@@ -86,13 +93,12 @@ func (h *AuthorizeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Generate authorization code.
 	code, err := h.generateAuthorizationCode(r.Context(), authReq, userID)
 	if err != nil {
-		h.redirectError(w, r, authReq.RedirectURI, authReq.State, models.ErrorServerError, "Failed to generate authorization code")
+		redirectError(w, r, redirectURI, authReq.State, models.ErrorServerError, "Failed to generate authorization code")
 		return
 	}
 
 	// Redirect back to client with authorization code.
-	redirectURL := fmt.Sprintf("%s?code=%s&state=%s", authReq.RedirectURI, code.Code, authReq.State)
-	http.Redirect(w, r, redirectURL, http.StatusFound)
+	redirectToClient(w, r, redirectURI, url.Values{"code": {code.Code}, "state": {authReq.State}})
 }
 
 // parseAuthorizationRequest parses and validates the authorization request.
@@ -188,10 +194,11 @@ func (h *AuthorizeHandler) getAuthenticatedUser(_ *http.Request) string {
 }
 
 // writeError writes an OAuth2 error response.
-func (h *AuthorizeHandler) writeError(w http.ResponseWriter, _ *http.Request, errorCode, description string, httpStatus int) {
+func (h *AuthorizeHandler) writeError(w http.ResponseWriter, errorCode, description string, httpStatus int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(httpStatus)
-	if _, err := fmt.Fprintf(w, `{"error":"%s","error_description":"%s"}`, errorCode, description); err != nil {
+	response := models.ErrorResponse{Error: errorCode, ErrorDescription: description}
+	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Error().Err(err).Msg("Failed to write error response")
 	}
 }
@@ -207,13 +214,27 @@ func (h *AuthorizeHandler) writeErrorPage(w http.ResponseWriter, message string)
 <h1>Authorization Error</h1>
 <p>%s</p>
 </body>
-</html>`, message); err != nil {
+</html>`, html.EscapeString(message)); err != nil {
 		log.Error().Err(err).Msg("Failed to write error page")
 	}
 }
 
 // redirectError redirects to client with error in query parameters.
-func (h *AuthorizeHandler) redirectError(w http.ResponseWriter, r *http.Request, redirectURI, state, errorCode, description string) {
-	redirectURL := fmt.Sprintf("%s?error=%s&error_description=%s&state=%s", redirectURI, errorCode, description, state)
-	http.Redirect(w, r, redirectURL, http.StatusFound)
+func redirectError(w http.ResponseWriter, r *http.Request, redirectURI *url.URL, state, errorCode, description string) {
+	redirectToClient(w, r, redirectURI, url.Values{
+		"error":             {errorCode},
+		"error_description": {description},
+		"state":             {state},
+	})
+}
+
+// redirectToClient adds the OAuth response parameters to the validated client redirect.
+func redirectToClient(w http.ResponseWriter, r *http.Request, redirectURI *url.URL, values url.Values) {
+	query := redirectURI.Query()
+	for key, entries := range values {
+		query[key] = entries
+	}
+	redirectURI.RawQuery = query.Encode()
+	// #nosec G710 -- ServeHTTP accepts an exact registered client URI before reaching this helper.
+	http.Redirect(w, r, redirectURI.String(), http.StatusFound)
 }
