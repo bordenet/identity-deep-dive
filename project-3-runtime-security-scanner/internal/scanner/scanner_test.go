@@ -2,7 +2,7 @@ package scanner
 
 import (
 	"context"
-	"fmt"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,13 +14,15 @@ func TestScanner_Run(t *testing.T) {
 		switch r.URL.Path {
 		case "/.well-known/openid-configuration":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = fmt.Fprintf(w, `{
-				"issuer": "http://%s",
-				"authorization_endpoint": "http://%s/authorize",
-				"token_endpoint": "http://%s/token",
-				"jwks_uri": "http://%s/jwks"
-			}`,
-				r.Host, r.Host, r.Host, r.Host)
+			issuer := "http://" + r.Host
+			if err := json.NewEncoder(w).Encode(map[string]string{
+				"issuer":                 issuer,
+				"authorization_endpoint": issuer + "/authorize",
+				"token_endpoint":         issuer + "/token",
+				"jwks_uri":               issuer + "/jwks",
+			}); err != nil {
+				t.Errorf("encoding mock discovery document: %v", err)
+			}
 		case "/authorize":
 			// For the CSRF check, we expect a redirect if the state is missing.
 			if r.URL.Query().Get("state") == "" {

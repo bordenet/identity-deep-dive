@@ -264,9 +264,10 @@ func loadRSAKeys(config *Config) (*rsa.PrivateKey, *rsa.PublicKey) {
 // seedDemoClients adds demo OAuth2 clients to Redis.
 func seedDemoClients(ctx context.Context, sessionStore *session.RedisStore) {
 	demoClients := []*models.Client{
+		// #nosec G101 -- documented local demo value; deployments supply CLIENT_SECRET_WEB.
 		{
 			ID:     "web-app",
-			Secret: "web-app-secret-change-in-production",
+			Secret: getEnv("CLIENT_SECRET_WEB", "web-app-secret-change-in-production"),
 			RedirectURIs: []string{
 				"http://localhost:3000/callback",
 				"http://localhost:3000/auth/callback",
@@ -297,9 +298,10 @@ func seedDemoClients(ctx context.Context, sessionStore *session.RedisStore) {
 			},
 			CreatedAt: time.Now(),
 		},
+		// #nosec G101 -- documented local demo value; deployments supply CLIENT_SECRET_SERVICE.
 		{
 			ID:     "service-app",
-			Secret: "service-app-secret-change-in-production",
+			Secret: getEnv("CLIENT_SECRET_SERVICE", "service-app-secret-change-in-production"),
 			RedirectURIs: []string{
 				"http://localhost:4000/callback",
 			},

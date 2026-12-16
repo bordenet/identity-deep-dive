@@ -167,6 +167,7 @@ func (rs *RedisStore) IsTokenRevoked(ctx context.Context, token string) (bool, e
 func (rs *RedisStore) StoreClient(ctx context.Context, client *models.Client) error {
 	key := rs.clientKey(client.ID)
 
+	// #nosec G117 -- the demo's private Redis client registry persists the credential for later validation.
 	data, err := json.Marshal(client)
 	if err != nil {
 		return fmt.Errorf("failed to marshal client: %w", err)

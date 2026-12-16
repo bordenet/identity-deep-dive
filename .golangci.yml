@@ -1,114 +1,93 @@
-# golangci-lint configuration for identity-deep-dive
-# Based on GO_STYLE_GUIDE.md from bordenet/codebase-reviewer
-
+version: "2"
 run:
-  timeout: 5m
-  tests: true
   modules-download-mode: readonly
-
+  tests: true
 linters:
   enable:
-    # Error checking
-    - errcheck        # Check error returns
-    - govet           # Static analysis
-    - staticcheck     # Advanced checks
-
-    # Security
-    - gosec           # Security issues
-
-    # Style
-    - misspell        # Spelling
-
-    # Complexity
-    - gocyclo         # Cyclomatic complexity
-    - gocognit        # Cognitive complexity
-    - funlen          # Function length
-
-    # Best practices
-    - gocritic        # Opinionated checks
-    - revive          # Fast, configurable linter
-    - unconvert       # Unnecessary conversions
-    - unparam         # Unused parameters
-    - unused          # Unused code
-    - ineffassign     # Ineffectual assignments
-    - dupl            # Code duplication
-
-    # Documentation
-    - godot           # Comment punctuation
-    - godox           # TODO/FIXME comments
-
-    # Error handling
-    - err113          # Error wrapping (was goerr113)
-    - errorlint       # Error wrapping check
-
-    # Naming
-    - predeclared     # Shadowing predeclared identifiers
-
-    # Performance
-    - prealloc        # Slice preallocation
-
-linters-settings:
-  errcheck:
-    check-blank: true
-    check-type-assertions: true
-
-  govet:
-    enable-all: true
-    disable:
-      - fieldalignment  # Struct field alignment is a micro-optimization
-
-  gocyclo:
-    min-complexity: 15
-
-  gocognit:
-    min-complexity: 30  # Allow slightly higher complexity for detectors
-
-  funlen:
-    lines: 100
-    statements: 50
-
-  gocritic:
-    enabled-tags:
-      - diagnostic
-      - style
-      - performance
-      - experimental
-      - opinionated
-
-  revive:
+    - dupl
+    - err113
+    - errorlint
+    - funlen
+    - gocognit
+    - gocritic
+    - gocyclo
+    - godot
+    - godox
+    - gosec
+    - misspell
+    - prealloc
+    - predeclared
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    funlen:
+      lines: 100
+      statements: 50
+    gocognit:
+      min-complexity: 30
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+        - performance
+        - experimental
+        - opinionated
+    gocyclo:
+      min-complexity: 15
+    godot:
+      scope: all
+      capital: true
+    gosec:
+      excludes:
+        - G104
+    govet:
+      disable:
+        - fieldalignment
+      enable-all: true
+    misspell:
+      locale: US
+    revive:
+      rules:
+        - name: exported
+          arguments:
+            - checkPrivateReceivers
+            - sayRepetitiveInsteadOfStutters
+        - name: package-comments
+        - name: var-naming
+        - name: indent-error-flow
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: if-return
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
     rules:
-      - name: exported
-        arguments:
-          - "checkPrivateReceivers"
-          - "sayRepetitiveInsteadOfStutters"
-      - name: package-comments
-      - name: var-naming
-      - name: indent-error-flow
-      - name: error-return
-      - name: error-strings
-      - name: error-naming
-      - name: if-return
-
-  godot:
-    scope: all
-    capital: true
-
-  gosec:
-    excludes:
-      - G104  # Audit errors not checked (covered by errcheck)
-
-  misspell:
-    locale: US
-
+      - linters:
+          - dupl
+          - funlen
+          - gocognit
+          - gocyclo
+        path: _test\.go
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
 issues:
-  exclude-rules:
-    # Exclude some linters from running on tests files
-    - path: _test\.go
-      linters:
-        - funlen
-        - gocyclo
-        - gocognit
-        - dupl
-
   max-issues-per-linter: 0
   max-same-issues: 0
+formatters:
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -20,13 +21,13 @@ import (
 const (
 	authzServerURL = "http://localhost:8080"
 	clientID       = "web-app"
-	//nolint:gosec // G101: Demo client secret for learning purposes only.
-	clientSecret = "web-app-secret-change-in-production"
-	redirectURI  = "http://localhost:3000/callback"
-	serverPort   = ":3000"
+	redirectURI    = "http://localhost:3000/callback"
+	serverPort     = "127.0.0.1:3000"
 )
 
 var (
+	clientSecret string
+
 	// Store state and code_verifier in memory (use sessions in production).
 	sessionStore = make(map[string]*Session)
 )
@@ -38,6 +39,10 @@ type Session struct {
 }
 
 func main() {
+	clientSecret = os.Getenv("CLIENT_SECRET_WEB")
+	if clientSecret == "" {
+		clientSecret = "web-app-secret-change-in-production" // #nosec G101 -- local demo fallback.
+	}
 	http.HandleFunc("/", handleHome)
 	http.HandleFunc("/login", handleLogin)
 	http.HandleFunc("/callback", handleCallback)
@@ -91,13 +96,16 @@ func handleLogin(w http.ResponseWriter, r *http.Request) {
 		Nonce:        nonce,
 	}
 
-	// Set session cookie.
+	// The demo listens on loopback HTTP. Set Secure whenever the request uses TLS.
+	// #nosec G124 -- loopback HTTP supports the documented demo callback.
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session_id",
 		Value:    sessionID,
 		Path:     "/",
 		MaxAge:   600, // 10 minutes.
 		HttpOnly: true,
+		Secure:   r.TLS != nil,
+		SameSite: http.SameSiteLaxMode,
 	})
 
 	// Build authorization URL.
